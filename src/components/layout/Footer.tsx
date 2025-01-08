@@ -15,16 +15,32 @@ export default function Footer() {
           <div>
             <h3 className="text-lg font-bold text-primary-600 mb-4">Quick Links</h3>
             <ul className="space-y-2">
-              <li>
-                <Link href="/products" className="text-gray-600 hover:text-primary-600">
-                  Products
-                </Link>
-              </li>
-              <li>
-                <Link href="/blog" className="text-gray-600 hover:text-primary-600">
-                  Blog
-                </Link>
-              </li>
+              {['Products', 'Blog', 'About', 'Contact'].map((item) => (
+                <li key={item}>
+                  <Link 
+                    href={`/${item.toLowerCase()}`}
+                    className="text-gray-600 hover:text-primary-600 transition-colors"
+                  >
+                    {item}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <h3 className="text-lg font-bold text-primary-600 mb-4">Categories</h3>
+            <ul className="space-y-2">
+              {['Laptops', 'Headphones', 'Monitors', 'Keyboards'].map((item) => (
+                <li key={item}>
+                  <Link 
+                    href={`/products?category=${item.toLowerCase()}`}
+                    className="text-gray-600 hover:text-primary-600 transition-colors"
+                  >
+                    {item}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -33,6 +49,7 @@ export default function Footer() {
             <ul className="space-y-2 text-gray-600">
               <li>Email: support@seedface.com</li>
               <li>Phone: (555) 123-4567</li>
+              <li>Address: 123 Tech Street, Digital City</li>
             </ul>
           </div>
         </div>
