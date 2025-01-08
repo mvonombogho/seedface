@@ -1,17 +1,12 @@
-// src/app/(site)/products/page.tsx
 import { client } from '@/lib/sanity'
 import ProductGrid from '@/components/products/ProductGrid'
 import ProductFilters from '@/components/products/ProductFilters'
-import type { SearchParamsProps } from '@/types/common'
-
-interface PageProps {
-  searchParams: SearchParamsProps
-}
+import { motion } from 'framer-motion'
 
 async function getProducts(category?: string) {
   const query = `*[_type == "product" ${
     category ? `&& category == "${category}"` : ''
-  }] {
+  }] | order(featured desc) {
     _id,
     name,
     slug,
@@ -28,8 +23,10 @@ async function getProducts(category?: string) {
 
 export default async function ProductsPage({
   searchParams,
-}: PageProps) {
-  const products = await getProducts(searchParams?.category)
+}: {
+  searchParams: { category?: string }
+}) {
+  const products = await getProducts(searchParams.category)
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -37,8 +34,7 @@ export default async function ProductsPage({
         <h1 className="text-3xl font-bold">
           {searchParams?.category 
             ? `${searchParams.category} Products` 
-            : 'All Products'
-          }
+            : 'All Products'}
         </h1>
       </div>
 
