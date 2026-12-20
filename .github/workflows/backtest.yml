@@ -1,0 +1,76 @@
+name: backtest
+
+# Run a backtest on GitHub, so your computer can stay off.
+# Actions tab > backtest > Run workflow, then fill in the boxes.
+# The report (summary, equity chart, trades) is attached to the run as
+# "seedface-reports" and the summary shows on the run page.
+# On pull requests that change the engine or strategies, a fixed demo set runs
+# so the change is checked on real prices (a few minutes each time).
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "run = one backtest, walkforward = tune on old years, test on new"
+        type: choice
+        options: [run, walkforward]
+        default: run
+      strategy:
+        description: "Strategy name (buy_hold, ma_cross, rsi_bounce, breakout, momentum_top3)"
+        default: rsi_bounce
+      tickers:
+        description: "Tickers separated by spaces"
+        default: "SPY AAPL MSFT"
+      start:
+        description: "First date to trade (YYYY-MM-DD)"
+        default: "2005-01-01"
+  pull_request:
+    paths: ["seedface/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install .
+      - name: Backtest (your inputs)
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          MODE: ${{ inputs.mode }}
+          STRATEGY: ${{ inputs.strategy }}
+          TICKERS: ${{ inputs.tickers }}
+          START: ${{ inputs.start }}
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          seedface "$MODE" "$STRATEGY" $TICKERS --start "$START" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Demo set on real prices
+        if: github.event_name == 'pull_request'
+        run: |
+          {
+            echo '```'
+            for s in buy_hold ma_cross rsi_bounce breakout; do
+              seedface run "$s" SPY AAPL MSFT --start 2005-01-01; echo; echo "-----"; echo
+            done
+            seedface run momentum_top3 SPY QQQ AAPL MSFT NVDA AMZN JPM XOM TLT GLD --start 2010-01-01; echo; echo "-----"; echo
+            seedface walkforward ma_cross SPY AAPL MSFT --start 2005-01-01; echo; echo "-----"; echo
+            seedface scan
+            echo '```'
+          } 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seedface-reports
+          path: reports/
+          retention-days: 14
+          if-no-files-found: ignore

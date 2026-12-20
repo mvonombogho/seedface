@@ -1,0 +1,16 @@
+# Seedface settings. Edit this file to change what the daily scan watches.
+
+[backtest]
+start = "2005-01-01"      # first date of price history to load
+capital = 10000           # starting cash in USD
+commission = 1.0          # USD per order (set 0 for zero-commission brokers)
+commission_bps = 0.0      # extra commission as basis points of the order value
+slippage_bps = 5.0        # 5 bps = you pay 0.05% worse than the open price
+
+[scan]
+# Tickers the daily scan checks after the US close.
+watchlist = ["SPY", "QQQ", "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "JPM", "XOM"]
+# Strategies the daily scan runs (file names in seedface/strategies/).
+strategies = ["ma_cross", "rsi_bounce", "breakout", "momentum_top3"]
+# Send a short "no new signals" message on quiet days, so you know it ran.
+send_when_quiet = true
