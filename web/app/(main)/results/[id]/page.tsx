@@ -61,7 +61,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
       <h1>{run.title}</h1>
       <p className="muted">
         {day(run.start)} to {day(run.end)} · run {nairobiTime(run.created_at)}
-        {run.github_run_url && (
+        {run.github_run_url?.startsWith("https://github.com/") && (
           <>
             {" "}
             · <a href={run.github_run_url}>GitHub log</a>
