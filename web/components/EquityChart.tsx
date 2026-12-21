@@ -1,11 +1,9 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 export type Series = { name: string; label: string; color: string; dashed?: boolean; points: [string, number][] };
 
-const W = 800;
-const H = 340;
-const PAD = { l: 58, r: 12, t: 12, b: 28 };
+const PAD = { l: 50, r: 10, t: 12, b: 26 };
 
 const toTime = (d: string) => Date.parse(d + "T00:00:00Z");
 
@@ -44,6 +42,17 @@ export default function EquityChart({ series, log = true }: { series: Series[]; 
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [hoverT, setHoverT] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  // draw at the real pixel width so labels stay readable on a phone
+  const [W, setW] = useState(800);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(280, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const H = Math.round(Math.min(360, Math.max(230, W * 0.62)));
   const shown = series.filter((s) => !hidden.has(s.name) && s.points.length > 1);
 
   const geo = useMemo(() => {
@@ -63,10 +72,10 @@ export default function EquityChart({ series, log = true }: { series: Series[]; 
     const years: number[] = [];
     const ya = new Date(t0).getUTCFullYear();
     const yb = new Date(t1).getUTCFullYear();
-    const step = Math.max(1, Math.ceil((yb - ya + 1) / 7));
+    const step = Math.max(1, Math.ceil((yb - ya + 1) / Math.max(3, Math.floor(W / 90))));
     for (let yr = ya + 1; yr <= yb; yr += step) years.push(yr);
     return { t0, t1, x, y, yTicks, years };
-  }, [shown, log]);
+  }, [shown, log, W, H]);
 
   function onMove(e: React.PointerEvent<SVGSVGElement>) {
     if (!geo || !svgRef.current) return;
@@ -80,7 +89,7 @@ export default function EquityChart({ series, log = true }: { series: Series[]; 
     hoverT !== null ? shown.map((s) => ({ s, p: nearest(s.points, hoverT) })).filter((x) => x.p) : [];
 
   return (
-    <div>
+    <div ref={boxRef}>
       <div className="chips" style={{ marginBottom: 8 }}>
         {series.map((s) => (
           <button
