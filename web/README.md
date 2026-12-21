@@ -74,7 +74,9 @@ SEEDFACE_LOCAL_DATA=./sample-data npm run dev
 ```
 
 `SEEDFACE_LOCAL_DATA` reads made-up results from `web/sample-data/` (fake
-tickers AAA, BBB...) instead of GitHub, so no token is needed. Runs can't be
+tickers AAA, BBB...) instead of GitHub, so no token is needed. A yellow
+"Sample data" note shows on every page in this mode, and Vercel ignores
+this setting, so the live app only shows real results. Runs can't be
 started in this mode. `npm test` checks the login and ticker parsing,
 `npm run build` checks everything compiles.
 
