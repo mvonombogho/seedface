@@ -1,6 +1,7 @@
 name: daily scan
 
-# Runs after the US market close and posts signals to Telegram.
+# Runs after the US market close and posts signals to Telegram. It also
+# publishes them to the seedface-data branch for the web app's Signals page.
 # 22:30 UTC = 5:30 PM New York in winter (6:30 PM in summer) = 1:30 AM Nairobi.
 # GitHub can start scheduled runs a few minutes late; that is fine here.
 # About 1 minute per run, so roughly 25 Actions minutes a month.
@@ -11,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # publish signals to the seedface-data branch for the web app
 
 concurrency:
   group: daily-scan
@@ -35,4 +36,9 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           # on scheduled runs, skip holidays and days when prices are not out yet
           EXTRA: ${{ github.event_name == 'schedule' && '--require-today' || '' }}
-        run: seedface scan --telegram $EXTRA
+        run: seedface scan --telegram --json signals.json $EXTRA
+      - name: Publish signals for the web app
+        if: hashFiles('signals.json') != ''
+        run: |
+          day=$(python -c "import json; print(json.load(open('signals.json'))['as_of'])")
+          bash .github/scripts/publish-data.sh signals.json signals/latest.json signals.json "signals/history/${day}.json"

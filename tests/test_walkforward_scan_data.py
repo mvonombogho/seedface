@@ -53,3 +53,31 @@ def test_price_cache(tmp_path, monkeypatch):
     assert (tmp_path / "ABC.parquet").exists()
     pd.testing.assert_frame_equal(a, b, check_freq=False)
     assert calls == ["ABC"]  # the second call used the fresh cache
+
+
+def test_unfinished_bar_is_dropped_during_market_hours():
+    import datetime as dt
+
+    from seedface.data import drop_unfinished_bar
+
+    df = flat_prices([10, 11, 12], start="2026-12-17")  # Thu, Fri, Mon 21 Dec
+    midday = dt.datetime(2026, 12, 21, 13, 0)
+    evening = dt.datetime(2026, 12, 21, 18, 0)
+    assert drop_unfinished_bar(df, midday).index[-1] == pd.Timestamp("2026-12-18")
+    assert drop_unfinished_bar(df, evening).index[-1] == pd.Timestamp("2026-12-21")
+
+
+def test_scan_gives_stop_target_and_size():
+    from seedface.scan import scan_payload, trade_levels
+
+    lv = trade_levels(make_prices(300, seed=3), capital=10000, stop_atr=2, target_r=2, risk_pct=1)
+    assert lv.stop < lv.entry < lv.target
+    assert abs((lv.target - lv.entry) - 2 * (lv.entry - lv.stop)) < 1e-9
+    assert 0 < lv.risk_usd <= 100 + 1e-9 and lv.shares * lv.entry <= 10000
+
+    res = scan({"XYZ": flat_prices([100] * 30 + [120])}, ["breakout"])
+    assert res.buys["breakout"] == ["XYZ"] and "XYZ" in res.levels
+    assert "stop" in format_message(res)
+    p = scan_payload(res, ["XYZ"])
+    buy = p["strategies"][0]["buys"][0]
+    assert buy["ticker"] == "XYZ" and buy["stop"] < buy["entry"] < buy["target"]

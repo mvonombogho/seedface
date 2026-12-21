@@ -31,6 +31,17 @@ def _last_weekday(today: dt.date | None = None) -> dt.date:
     return d
 
 
+def drop_unfinished_bar(df: pd.DataFrame, now_ny: dt.datetime | None = None) -> pd.DataFrame:
+    """Yahoo includes today's bar while the market is still open. Drop it until
+    about 4:30 PM New York so a mid-day run never treats a moving price as a close."""
+    from zoneinfo import ZoneInfo
+
+    now_ny = now_ny or dt.datetime.now(ZoneInfo("America/New_York"))
+    if len(df) and df.index[-1].date() == now_ny.date() and (now_ny.hour, now_ny.minute) < (16, 30):
+        return df.iloc[:-1]
+    return df
+
+
 def _clean(df: pd.DataFrame) -> pd.DataFrame:
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
@@ -81,6 +92,7 @@ def load_prices(
         cache_dir.mkdir(parents=True, exist_ok=True)
         df.to_parquet(path)
 
+    df = drop_unfinished_bar(df)
     if start:
         df = df[df.index >= pd.Timestamp(start)]
     if end:

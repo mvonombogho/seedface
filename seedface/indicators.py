@@ -25,3 +25,12 @@ def highest(s: pd.Series, n: int) -> pd.Series:
 def lowest(s: pd.Series, n: int) -> pd.Series:
     """Lowest value of the previous n bars, not counting today."""
     return s.shift(1).rolling(n, min_periods=n).min()
+
+
+def atr(df: pd.DataFrame, n: int = 14) -> pd.Series:
+    """Wilder's Average True Range: the typical daily price swing, in dollars."""
+    prev_close = df["Close"].shift(1)
+    tr = pd.concat(
+        [df["High"] - df["Low"], (df["High"] - prev_close).abs(), (df["Low"] - prev_close).abs()], axis=1
+    ).max(axis=1)
+    return tr.ewm(alpha=1 / n, min_periods=n, adjust=False).mean()

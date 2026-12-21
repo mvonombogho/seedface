@@ -46,6 +46,7 @@ seedface run rsi_bounce AAPL MSFT               # one backtest
 seedface run ma_cross SPY --param fast=20 --param slow=100 --start 2010-01-01
 seedface run momentum_top3 SPY QQQ AAPL MSFT NVDA AMZN JPM XOM
 seedface walkforward breakout SPY QQQ           # tune old years, test new ones
+seedface compare SPY AAPL MSFT --walkforward    # all five strategies side by side
 seedface scan                                   # today's signals for the watchlist
 pytest                                          # engine tests
 ```
@@ -56,17 +57,19 @@ Defaults live in `seedface.toml`.
 
 ## Run it on GitHub (computer off)
 
-- **Backtest**: Actions tab > **backtest** > Run workflow. Pick the mode,
-  strategy and tickers. The summary shows on the run page and the full
-  report is attached as `seedface-reports`.
+- **Backtest**: Actions tab > **backtest** > Run workflow. Left as it is, it
+  compares all five strategies on SPY, AAPL and MSFT (with walk-forward).
+  Pick `run` or `walkforward` to test one strategy, and change the tickers as
+  you like. The summary shows on the run page and the full report is attached
+  as `seedface-reports`.
 - **Daily scan**: the **daily scan** workflow runs Monday to Friday at
   22:30 UTC (5:30 PM New York in winter, 1:30 AM Nairobi). It checks the
   watchlist in `seedface.toml` and sends BUY / SELL signals for the next open
   to Telegram. It skips holidays. You can also run it by hand from the
   Actions tab.
-- Actions use: about 1 minute per scan (around 25 minutes a month) plus
-  2 to 4 minutes per backtest run. The free plan gives about 2,000 minutes a
-  month on private repos.
+- Actions use: about 1 minute per scan plus 2 to 4 minutes per backtest
+  run. Public repos run on GitHub's standard runners for free. A private repo
+  shares the account's 2,000 free minutes a month with your other repos.
 
 ### Telegram setup (one time)
 
@@ -83,6 +86,19 @@ Defaults live in `seedface.toml`.
 
 Until both secrets exist, the scan still runs and prints its result in the
 Actions log, but sends nothing.
+
+## Web app (phone screen)
+
+`web/` holds a private Next.js app for Vercel's free plan: results with
+charts, a Run button that starts the backtest workflow, today's signals with
+entry, stop and target, and a password login. The workflows publish their
+results as JSON to the `seedface-data` branch, and the app reads them from
+there. Setup steps are in [web/README.md](web/README.md).
+
+Each BUY in the scan (Telegram and web) now carries a stop at 2 x ATR(14)
+below the last close, a target at twice that distance above, and a share
+count sized so a stop-out loses 1% of the account. Change `stop_atr`,
+`target_r` and `risk_pct` under `[scan]` in `seedface.toml`.
 
 ## Add your own strategy
 
@@ -111,6 +127,5 @@ The code is laid out so these slot in without rewriting the engine:
 - Market filter (only buy when SPY is above its 200-day average, VIX check)
 - Volume confirmation and skipping trades around earnings dates
 - News sentiment
-- 1%-risk position sizing with entry, stop and target in each alert
 - A log comparing live alerts with what the backtest expected
 - Intraday bars and TradingView alerts

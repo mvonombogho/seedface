@@ -1,0 +1,1 @@
+{"id":"sample-walkforward","kind":"walkforward","title":"breakout walk-forward (5y tune / 1y test) on AAA, BBB","tickers":["AAA","BBB"],"created_at":"2026-12-21T18:23:45+00:00","start":"2020-01-02","end":"2024-07-02","best":{"name":"breakout","cagr":0.015509,"sharpe":0.215143,"max_drawdown":-0.24173}}
