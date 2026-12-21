@@ -7,7 +7,7 @@ name: backtest
 # "seedface-reports" and the summary shows on the run page.
 # On pull requests that change the engine or strategies, a fixed demo set runs
 # so the change is checked on real prices (a few minutes each time).
-# Manual runs also publish their results to the seedface-data branch as
+# Manual runs (and runs after a change on main) also publish their results to the seedface-data branch as
 # runs/<request id>.json, which the Seedface web app (web/) shows. The web
 # app's Run button starts this workflow with its own request id.
 
@@ -35,6 +35,11 @@ on:
         default: ""
   pull_request:
     paths: ["seedface/**", ".github/workflows/backtest.yml"]
+  # When the engine, strategies or this workflow change on main, re-run the
+  # default comparison so the web app always has fresh real results.
+  push:
+    branches: [main]
+    paths: ["seedface/**", ".github/workflows/backtest.yml"]
 
 permissions:
   contents: read
@@ -54,13 +59,14 @@ jobs:
           cache-dependency-path: pyproject.toml
       - run: pip install .
       - name: Backtest (your inputs)
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         shell: bash
         env:
-          MODE: ${{ inputs.mode }}
-          STRATEGY: ${{ inputs.strategy }}
-          TICKERS: ${{ inputs.tickers }}
-          START: ${{ inputs.start }}
+          # on a push to main there are no inputs, so the defaults apply
+          MODE: ${{ inputs.mode || 'compare' }}
+          STRATEGY: ${{ inputs.strategy || 'rsi_bounce' }}
+          TICKERS: ${{ inputs.tickers || 'SPY AAPL MSFT' }}
+          START: ${{ inputs.start || '2005-01-01' }}
           REQUEST_ID: ${{ inputs.request_id }}
         run: |
           # check the inputs before they reach the command line
@@ -79,27 +85,20 @@ jobs:
           fi
           echo '```' >> "$GITHUB_STEP_SUMMARY"
       - name: Publish results for the web app
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         run: |
           python -m seedface.webjson meta web-result.json web-meta.json
           bash .github/scripts/publish-data.sh web-result.json "runs/${REQUEST_ID}.json" web-meta.json "runs-meta/${REQUEST_ID}.json"
       - name: Demo set on real prices
         if: github.event_name == 'pull_request'
         run: |
-          # Also saved as JSON in reports/web/ (same format the web app reads), so a
-          # demo run's real results can be added to the seedface-data branch by hand.
-          stamp=$(date -u +%Y%m%d-%H%M%S)
-          mkdir -p reports/web
           {
             echo '```'
-            SEEDFACE_REQUEST_ID="${stamp}-demo1" seedface compare SPY AAPL MSFT --start 2005-01-01 --walkforward \
-              --json "reports/web/${stamp}-demo1.json"; echo; echo "-----"; echo
-            SEEDFACE_REQUEST_ID="${stamp}-demo2" seedface compare SPY QQQ AAPL MSFT NVDA AMZN JPM XOM TLT GLD --start 2010-01-01 \
-              --json "reports/web/${stamp}-demo2.json"; echo; echo "-----"; echo
-            seedface scan --json reports/web/signals.json
+            seedface compare SPY AAPL MSFT --start 2005-01-01 --walkforward; echo; echo "-----"; echo
+            seedface compare SPY QQQ AAPL MSFT NVDA AMZN JPM XOM TLT GLD --start 2010-01-01; echo; echo "-----"; echo
+            seedface scan
             echo '```'
           } 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
-          for f in reports/web/*-demo*.json; do python -m seedface.webjson meta "$f" "${f%.json}.meta.json"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
