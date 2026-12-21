@@ -53,3 +53,15 @@ def test_price_cache(tmp_path, monkeypatch):
     assert (tmp_path / "ABC.parquet").exists()
     pd.testing.assert_frame_equal(a, b, check_freq=False)
     assert calls == ["ABC"]  # the second call used the fresh cache
+
+
+def test_unfinished_bar_is_dropped_during_market_hours():
+    import datetime as dt
+
+    from seedface.data import drop_unfinished_bar
+
+    df = flat_prices([10, 11, 12], start="2026-12-17")  # Thu, Fri, Mon 21 Dec
+    midday = dt.datetime(2026, 12, 21, 13, 0)
+    evening = dt.datetime(2026, 12, 21, 18, 0)
+    assert drop_unfinished_bar(df, midday).index[-1] == pd.Timestamp("2026-12-18")
+    assert drop_unfinished_bar(df, evening).index[-1] == pd.Timestamp("2026-12-21")
