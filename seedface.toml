@@ -14,3 +14,7 @@ watchlist = ["SPY", "QQQ", "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "JPM
 strategies = ["ma_cross", "rsi_bounce", "breakout", "momentum_top3"]
 # Send a short "no new signals" message on quiet days, so you know it ran.
 send_when_quiet = true
+# Levels shown with each BUY (in Telegram and the web app). Advisory only.
+stop_atr = 2.0     # stop loss = last close minus 2 x ATR(14), the typical daily swing
+target_r = 2.0     # target = last close plus 2 x the stop distance (reward twice the risk)
+risk_pct = 1.0     # share count so that hitting the stop loses 1% of [backtest] capital

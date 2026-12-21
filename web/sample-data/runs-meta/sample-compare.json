@@ -1,0 +1,1 @@
+{"id":"sample-compare","kind":"compare","title":"All strategies on AAA, BBB, CCC, DDD","tickers":["AAA","BBB","CCC","DDD"],"created_at":"2026-12-21T18:23:45+00:00","start":"2015-01-02","end":"2024-07-02","best":{"name":"ma_cross","cagr":0.109352,"sharpe":1.037657,"max_drawdown":-0.136342}}

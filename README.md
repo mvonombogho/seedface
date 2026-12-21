@@ -87,6 +87,19 @@ Defaults live in `seedface.toml`.
 Until both secrets exist, the scan still runs and prints its result in the
 Actions log, but sends nothing.
 
+## Web app (phone screen)
+
+`web/` holds a private Next.js app for Vercel's free plan: results with
+charts, a Run button that starts the backtest workflow, today's signals with
+entry, stop and target, and a password login. The workflows publish their
+results as JSON to the `seedface-data` branch, and the app reads them from
+there. Setup steps are in [web/README.md](web/README.md).
+
+Each BUY in the scan (Telegram and web) now carries a stop at 2 x ATR(14)
+below the last close, a target at twice that distance above, and a share
+count sized so a stop-out loses 1% of the account. Change `stop_atr`,
+`target_r` and `risk_pct` under `[scan]` in `seedface.toml`.
+
 ## Add your own strategy
 
 Copy a file in `seedface/strategies/` (for example `breakout.py`), rename it,
@@ -114,6 +127,5 @@ The code is laid out so these slot in without rewriting the engine:
 - Market filter (only buy when SPY is above its 200-day average, VIX check)
 - Volume confirmation and skipping trades around earnings dates
 - News sentiment
-- 1%-risk position sizing with entry, stop and target in each alert
 - A log comparing live alerts with what the backtest expected
 - Intraday bars and TradingView alerts

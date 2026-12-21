@@ -1,7 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -11,11 +11,11 @@
 !.yarn/versions
 
 # testing
-/coverage
+coverage/
 
 # next.js
-/.next/
-/out/
+.next/
+out/
 
 # production
 /build
@@ -34,7 +34,7 @@ yarn-error.log*
 .env*
 .env.local
 # vercel
-.vercel
+.vercel/
 
 # typescript
 *.tsbuildinfo
@@ -48,3 +48,8 @@ __pycache__/
 .pytest_cache/
 .cache/
 reports/
+
+# seedface web results written by the workflows (published to the seedface-data branch, not main)
+web-result.json
+web-meta.json
+signals.json

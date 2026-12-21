@@ -11,6 +11,10 @@ DEFAULTS = {
         "watchlist": ["SPY", "QQQ", "AAPL", "MSFT"],
         "strategies": ["ma_cross", "rsi_bounce", "breakout", "momentum_top3"],
         "send_when_quiet": True,
+        # Levels shown with each BUY signal (advisory):
+        "stop_atr": 2.0,      # stop this many ATR(14) below the last close
+        "target_r": 2.0,      # target = this many times the stop distance above the close
+        "risk_pct": 1.0,      # shares sized so hitting the stop loses this % of capital
     },
 }
 
