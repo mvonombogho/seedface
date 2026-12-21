@@ -34,7 +34,7 @@ on:
         description: "Leave empty when running by hand (the web app fills it in)"
         default: ""
   pull_request:
-    paths: ["seedface/**"]
+    paths: ["seedface/**", ".github/workflows/backtest.yml"]
 
 permissions:
   contents: read
@@ -86,13 +86,20 @@ jobs:
       - name: Demo set on real prices
         if: github.event_name == 'pull_request'
         run: |
+          # Also saved as JSON in reports/web/ (same format the web app reads), so a
+          # demo run's real results can be added to the seedface-data branch by hand.
+          stamp=$(date -u +%Y%m%d-%H%M%S)
+          mkdir -p reports/web
           {
             echo '```'
-            seedface compare SPY AAPL MSFT --start 2005-01-01 --walkforward; echo; echo "-----"; echo
-            seedface compare SPY QQQ AAPL MSFT NVDA AMZN JPM XOM TLT GLD --start 2010-01-01; echo; echo "-----"; echo
-            seedface scan
+            SEEDFACE_REQUEST_ID="${stamp}-demo1" seedface compare SPY AAPL MSFT --start 2005-01-01 --walkforward \
+              --json "reports/web/${stamp}-demo1.json"; echo; echo "-----"; echo
+            SEEDFACE_REQUEST_ID="${stamp}-demo2" seedface compare SPY QQQ AAPL MSFT NVDA AMZN JPM XOM TLT GLD --start 2010-01-01 \
+              --json "reports/web/${stamp}-demo2.json"; echo; echo "-----"; echo
+            seedface scan --json reports/web/signals.json
             echo '```'
           } 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          for f in reports/web/*-demo*.json; do python -m seedface.webjson meta "$f" "${f%.json}.meta.json"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

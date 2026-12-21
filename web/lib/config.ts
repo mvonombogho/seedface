@@ -9,8 +9,9 @@ export const config = {
   dataBranch: process.env.SEEDFACE_DATA_BRANCH ?? "seedface-data",
   workflowFile: process.env.SEEDFACE_WORKFLOW ?? "backtest.yml",
   workflowRef: process.env.SEEDFACE_WORKFLOW_REF ?? "main",
-  /** Read results from a local folder instead of GitHub (for trying the app on a computer). */
-  localData: process.env.SEEDFACE_LOCAL_DATA ?? "",
+  /** Read made-up results from a local folder instead of GitHub, for trying the app on a computer.
+   *  Never used on Vercel: the live app only ever shows real results from GitHub. */
+  localData: process.env.VERCEL ? "" : (process.env.SEEDFACE_LOCAL_DATA ?? ""),
 };
 
 export function authProblems(): string[] {
