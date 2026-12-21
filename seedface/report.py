@@ -147,3 +147,79 @@ def write_report(
     ]
     (folder / "report.md").write_text("\n".join(md))
     return folder
+
+
+def compare_report(rows: list[dict], tickers: list[str], out_dir="reports", walkforward=False) -> Path:
+    """One folder comparing every strategy: report.md, compare.csv, equity.png."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    folder = Path(out_dir) / f"{stamp}_compare_{'-'.join(tickers)[:60]}"
+    folder.mkdir(parents=True, exist_ok=True)
+
+    fig, ax = plt.subplots(figsize=(10, 5.5))
+    for r in rows:
+        eq = r["result"].equity
+        style = {"color": "#9a9a9a", "lw": 1.6, "ls": "--"} if r["strategy"] == "buy_hold" else {"lw": 1.2}
+        ax.plot(eq.index, eq.values, label=r["strategy"], **style)
+    ax.set_yscale("log")
+    ax.set_ylabel("Account value (USD, log)")
+    ax.set_title(f"All strategies on {', '.join(tickers)}")
+    ax.grid(alpha=0.3)
+    ax.legend(frameon=False)
+    fig.tight_layout()
+    fig.savefig(folder / "equity.png", dpi=110)
+    plt.close(fig)
+
+    table = []
+    for r in rows:
+        s = r["summary"]
+        rec = {
+            "strategy": r["strategy"],
+            "final_equity": round(s["final_equity"], 2),
+            "cagr": s["cagr"],
+            "sharpe": s["sharpe"],
+            "max_drawdown": s["max_drawdown"],
+            "trades": s["trades"],
+            "win_rate": s["win_rate"],
+            "exposure": s["exposure"],
+            "fees_paid": s["fees_paid"],
+        }
+        w = r.get("walkforward")
+        if w:
+            rec.update({"wf_cagr": w["cagr"], "wf_sharpe": w["sharpe"], "wf_deflated_sharpe": w.get("deflated_sharpe")})
+        table.append(rec)
+    pd.DataFrame(table).to_csv(folder / "compare.csv", index=False)
+
+    s0 = rows[0]["summary"]
+    md = [f"# All strategies on {', '.join(tickers)}", "", f"Period: {s0['start']} to {s0['end']}. Default settings, ranked by Sharpe.", ""]
+    head = "| Strategy | Final | CAGR | Sharpe | Max drawdown | Trades | Win rate | Time invested |"
+    sep = "|---|---:|---:|---:|---:|---:|---:|---:|"
+    if walkforward:
+        head += " Walk-forward CAGR | Walk-forward Sharpe | Deflated Sharpe |"
+        sep += "---:|---:|---:|"
+    md += [head, sep]
+    for r in rows:
+        s = r["summary"]
+        line = (
+            f"| {r['strategy']} | ${s['final_equity']:,.0f} | {_pct(s['cagr'])} | {_num(s['sharpe'])} | "
+            f"{_pct(s['max_drawdown'])} | {s['trades']} | {_pct(s['win_rate'])} | {_pct(s['exposure'])} |"
+        )
+        if walkforward:
+            w = r.get("walkforward")
+            line += f" {_pct(w['cagr'])} | {_num(w['sharpe'])} | {_pct(w.get('deflated_sharpe'))} |" if w else " - | - | - |"
+        md.append(line)
+    md += ["", "![equity](equity.png)", ""]
+    if walkforward:
+        md += [
+            "Walk-forward columns: settings re-tuned each year on the years before, tested on the next unseen year. "
+            "This is the fairer number; the default-settings columns can flatter a strategy. "
+            "Walk-forward starts after the first tuning years, so it covers a shorter period.",
+            "",
+        ]
+    md += [f"> {SURVIVORSHIP_NOTE}", ""]
+    (folder / "report.md").write_text("\n".join(md))
+    return folder

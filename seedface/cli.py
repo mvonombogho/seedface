@@ -4,6 +4,7 @@
   seedface run rsi_bounce AAPL MSFT
   seedface run ma_cross SPY --param fast=20 --param slow=100 --start 2010-01-01
   seedface walkforward breakout SPY QQQ --train-years 5 --test-years 1
+  seedface compare SPY AAPL MSFT --walkforward   # all strategies side by side
   seedface scan            # print today's signals
   seedface scan --telegram # also send them to Telegram (if the secrets are set)
 """
@@ -126,6 +127,59 @@ def cmd_walkforward(args, cfg):
     return s
 
 
+def cmd_compare(args, cfg):
+    """Run every strategy on the same tickers and rank them side by side."""
+    from .report import compare_report
+
+    start, data = _load(args, cfg)
+    capital = args.capital or float(cfg["backtest"]["capital"])
+    costs = _costs(args, cfg)
+    rows = []
+    for name, cls in strat_reg.registry().items():
+        res = run_backtest(data, cls(), capital, costs, start=start)
+        s = summarize(res)
+        row = {"strategy": name, "result": res, "summary": s}
+        if args.walkforward and cls.param_grid:
+            from .walkforward import walk_forward
+
+            try:
+                oos, _, trials = walk_forward(data, cls, args.train_years, args.test_years, capital, costs, start)
+                row["walkforward"] = summarize(oos, trials, len(cls.grid()))
+            except ValueError as e:
+                print(f"{name}: walk-forward skipped ({e})")
+        rows.append(row)
+    rows.sort(key=lambda r: r["summary"]["sharpe"], reverse=True)
+
+    tickers = ", ".join(data)
+    print(f"All strategies on {tickers}, {rows[0]['summary']['start']} to {rows[0]['summary']['end']}")
+    print("Default settings, ranked by Sharpe. Fills at next open after costs.\n")
+    head = f"{'Strategy':<15}{'Final':>12}{'CAGR':>8}{'Sharpe':>8}{'Max DD':>9}{'Trades':>8}{'Win':>7}{'Invested':>10}"
+    if args.walkforward:
+        head += f"{'WF CAGR':>9}{'WF Sharpe':>11}"
+    print(head)
+    for r in rows:
+        s = r["summary"]
+        win = "n/a" if s["win_rate"] != s["win_rate"] else f"{s['win_rate'] * 100:.0f}%"
+        line = (
+            f"{r['strategy']:<15}{'$' + format(s['final_equity'], ',.0f'):>12}{s['cagr'] * 100:>7.1f}%"
+            f"{s['sharpe']:>8.2f}{s['max_drawdown'] * 100:>8.1f}%{s['trades']:>8}{win:>7}{s['exposure'] * 100:>9.0f}%"
+        )
+        if args.walkforward:
+            w = r.get("walkforward")
+            line += f"{w['cagr'] * 100:>8.1f}%{w['sharpe']:>11.2f}" if w else f"{'-':>9}{'-':>11}"
+        print(line)
+    if args.walkforward:
+        print("\nWF columns: re-tuned each year on earlier years, tested on the next unseen year. They start "
+              f"after the first {args.train_years} tuning years, so they cover a shorter period.")
+    if len(data) < 4:
+        print("\nNote: momentum_top3 holds the top 3 tickers, so with 3 or fewer it just holds them all.")
+    print(f"\n{SURVIVORSHIP_NOTE}")
+    if not args.no_report:
+        folder = compare_report(rows, list(data), args.out, bool(args.walkforward))
+        print(f"\nReport: {folder}/report.md")
+    return rows
+
+
 def _expected_session(now_ny: dt.datetime) -> dt.date:
     """The NYSE session whose close the scan should see (ignores holidays)."""
     d = now_ny.date()
@@ -173,6 +227,23 @@ def main(argv=None):
     p.add_argument("--train-years", type=int, default=5)
     p.add_argument("--test-years", type=int, default=1)
 
+    p = sub.add_parser("compare", help="run every strategy on the same tickers and rank them")
+    p.add_argument("tickers", nargs="+", help="one or more tickers, e.g. SPY AAPL MSFT")
+    for flag, kw in [
+        ("--start", {"help": "first date to trade (YYYY-MM-DD)"}),
+        ("--end", {"help": "last date (YYYY-MM-DD)"}),
+        ("--capital", {"type": float, "help": "starting cash in USD"}),
+        ("--commission", {"type": float, "help": "USD per order"}),
+        ("--slippage-bps", {"type": float, "help": "slippage in basis points"}),
+        ("--out", {"default": "reports", "help": "folder for reports"}),
+    ]:
+        p.add_argument(flag, **kw)
+    p.add_argument("--no-report", action="store_true")
+    p.add_argument("--refresh", action="store_true")
+    p.add_argument("--walkforward", action="store_true", help="also walk-forward test each tunable strategy (slower)")
+    p.add_argument("--train-years", type=int, default=5)
+    p.add_argument("--test-years", type=int, default=1)
+
     p = sub.add_parser("scan", help="today's signals for the watchlist")
     p.add_argument("--tickers", nargs="+", help="override the watchlist")
     p.add_argument("--strategies", nargs="+", help="override the scan strategies")
@@ -182,7 +253,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     cfg = load_config(args.config)
     try:
-        {"list": cmd_list, "run": cmd_run, "walkforward": cmd_walkforward, "scan": cmd_scan}[args.cmd](args, cfg)
+        {"list": cmd_list, "run": cmd_run, "walkforward": cmd_walkforward, "compare": cmd_compare, "scan": cmd_scan}[args.cmd](args, cfg)
     except (KeyError, ValueError) as e:
         print(f"Error: {e}", file=sys.stderr)
         return 2

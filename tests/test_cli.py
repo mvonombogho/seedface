@@ -21,3 +21,17 @@ def test_run_and_walkforward_write_reports(universe, tmp_path, monkeypatch):
 
 def test_unknown_strategy_is_a_clean_error(tmp_path):
     assert cli.main(["--config", str(tmp_path / "x.toml"), "run", "nope", "AAA"]) == 2
+
+
+def test_compare_ranks_every_strategy(universe, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "load_many", lambda tickers, **kw: {t: universe[t] for t in tickers})
+    rc = cli.main(["--config", str(tmp_path / "none.toml"), "compare", "AAA", "BBB", "CCC", "DDD",
+                   "--start", "2015-01-01", "--walkforward", "--train-years", "1", "--test-years", "1",
+                   "--out", str(tmp_path)])
+    assert rc == 0
+    out = capsys.readouterr().out
+    for name in ["buy_hold", "ma_cross", "rsi_bounce", "breakout", "momentum_top3"]:
+        assert name in out
+    folder = next(Path(tmp_path).glob("*_compare_*"))
+    assert (folder / "equity.png").exists() and (folder / "compare.csv").exists()
+    assert "Walk-forward" in (folder / "report.md").read_text()

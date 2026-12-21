@@ -46,6 +46,7 @@ seedface run rsi_bounce AAPL MSFT               # one backtest
 seedface run ma_cross SPY --param fast=20 --param slow=100 --start 2010-01-01
 seedface run momentum_top3 SPY QQQ AAPL MSFT NVDA AMZN JPM XOM
 seedface walkforward breakout SPY QQQ           # tune old years, test new ones
+seedface compare SPY AAPL MSFT --walkforward    # all five strategies side by side
 seedface scan                                   # today's signals for the watchlist
 pytest                                          # engine tests
 ```
@@ -56,17 +57,19 @@ Defaults live in `seedface.toml`.
 
 ## Run it on GitHub (computer off)
 
-- **Backtest**: Actions tab > **backtest** > Run workflow. Pick the mode,
-  strategy and tickers. The summary shows on the run page and the full
-  report is attached as `seedface-reports`.
+- **Backtest**: Actions tab > **backtest** > Run workflow. Left as it is, it
+  compares all five strategies on SPY, AAPL and MSFT (with walk-forward).
+  Pick `run` or `walkforward` to test one strategy, and change the tickers as
+  you like. The summary shows on the run page and the full report is attached
+  as `seedface-reports`.
 - **Daily scan**: the **daily scan** workflow runs Monday to Friday at
   22:30 UTC (5:30 PM New York in winter, 1:30 AM Nairobi). It checks the
   watchlist in `seedface.toml` and sends BUY / SELL signals for the next open
   to Telegram. It skips holidays. You can also run it by hand from the
   Actions tab.
-- Actions use: about 1 minute per scan (around 25 minutes a month) plus
-  2 to 4 minutes per backtest run. The free plan gives about 2,000 minutes a
-  month on private repos.
+- Actions use: about 1 minute per scan plus 2 to 4 minutes per backtest
+  run. Public repos run on GitHub's standard runners for free. A private repo
+  shares the account's 2,000 free minutes a month with your other repos.
 
 ### Telegram setup (one time)
 
