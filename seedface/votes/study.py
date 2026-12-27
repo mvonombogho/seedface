@@ -65,8 +65,18 @@ def growth(eq: pd.Series, start: float | None = None) -> float:
     return ratio ** (1 / years) - 1 if years > 0 else 0.0
 
 
+def stop_when_broke(eq: pd.Series) -> pd.Series:
+    """The engine lets fees push a tiny account below zero. A real one is
+    closed at zero and stays there."""
+    return eq.where((eq > 0).cummin(), 0.0)
+
+
 def stats(res, cash_rate: pd.Series | None = None) -> dict:
-    eq = res.equity
+    eq = stop_when_broke(res.equity)
+    if eq.iloc[-1] <= 0:
+        return {"final": 0.0, "cagr": -1.0, "sharpe": float("nan"), "max_drawdown": -1.0,
+                "invested": float(res.exposure.where(eq > 0, 0.0).mean()), "orders": res.orders, "fees": res.fees_paid,
+                "cagr 2005-2015": float("nan"), "cagr 2016-now": float("nan")}
     out = {
         "final": float(eq.iloc[-1]), "cagr": growth(eq, res.capital), "sharpe": sharpe(eq),
         "max_drawdown": max_drawdown(eq), "invested": float(res.exposure.mean()),
@@ -207,8 +217,10 @@ def study(data: dict[str, pd.DataFrame], spy: pd.DataFrame, cash_rate=None, capi
                     res = go(data, cls())
                     table[f"current: {nm}"], curves[f"current: {nm}"] = stats(res, cash_rate), res.equity
         level["table"] = table
-        level["vs_spy"] = {k: luck_check(eq, curves["hold SPY"]) for k, eq in curves.items() if k != "hold SPY"}
-        level["vs_list"] = {k: luck_check(eq, curves["hold the same list"]) for k, eq in curves.items()
+        curves = {k: stop_when_broke(eq) for k, eq in curves.items()}
+        alive = {k: eq for k, eq in curves.items() if eq.iloc[-1] > 0}
+        level["vs_spy"] = {k: luck_check(eq, curves["hold SPY"]) for k, eq in alive.items() if k != "hold SPY"}
+        level["vs_list"] = {k: luck_check(eq, curves["hold the same list"]) for k, eq in alive.items()
                             if k not in ("hold SPY", "hold the same list")}
         level["yearly"] = {k: {int(y): float(v) for y, v in _yearly(curves[k], capital).items()}
                            for k in ("hold SPY", "hold the same list", "1 plain vote", list(LADDER)[-1], name)}
@@ -222,7 +234,7 @@ def study(data: dict[str, pd.DataFrame], spy: pd.DataFrame, cash_rate=None, capi
 
 def _yearly(eq: pd.Series, capital: float) -> pd.Series:
     last = eq.groupby(eq.index.year).last()
-    return last / last.shift(1).fillna(capital) - 1
+    return last / last.shift(1).fillna(capital).where(lambda x: x > 0) - 1
 
 
 def show(basket: str, out: dict) -> str:
@@ -239,7 +251,7 @@ def show(basket: str, out: dict) -> str:
                   f"{'05-15':>8}{'16-now':>8}  vs SPY a year (90% range), chance ahead"]
         for k, s in lv["table"].items():
             v = lv["vs_spy"].get(k)
-            vs = f"{v['gap_per_year'] * 100:+.1f}% ({v['low'] * 100:+.1f} to {v['high'] * 100:+.1f}), {v['chance_ahead'] * 100:.0f}%" if v else ""
+            vs = f"{v['gap_per_year'] * 100:+.1f}% ({v['low'] * 100:+.1f} to {v['high'] * 100:+.1f}), {v['chance_ahead'] * 100:.0f}%" if v else ("account emptied by fees" if s["final"] <= 0 else "")
             lines.append(
                 f"{k:<56}{s['final']:>10,.0f}{s['cagr'] * 100:>7.1f}%{s.get('cagr_with_interest', float('nan')) * 100:>7.1f}%"
                 f"{s['sharpe']:>8.2f}{s['max_drawdown'] * 100:>7.0f}%{s['invested'] * 100:>5.0f}%{s['orders']:>8}{s['fees']:>8,.0f}"

@@ -116,6 +116,14 @@ def test_study_runs_and_reports(capsys):
     assert "Year by year" in text
 
 
+def test_an_empty_account_stays_empty():
+    eq = pd.Series([100.0, 5.0, -3.0, 4.0], index=pd.bdate_range("2020-01-01", periods=4))
+    assert study.stop_when_broke(eq).tolist() == [100, 5, 0, 0]
+    res = study._Lite(eq, eq * 0 + 0.5, 9, 9.0, 100.0)
+    s = study.stats(res)
+    assert s["final"] == 0 and s["cagr"] == -1 and s["max_drawdown"] == -1
+
+
 def test_works_as_a_normal_strategy(universe):
     res = run_backtest(universe, TinyVotes(), 10_000)
     assert res.equity.iloc[-1] > 0 and 0 < res.exposure.mean() < 1
