@@ -31,6 +31,11 @@ def test_random_pickers_hold_three_and_differ(universe):
     a, b = (mc.momentum_weights(closes(universe), absolute=False, rng=np.random.default_rng(s)) for s in (1, 2))
     assert ((a.iloc[-1] > 0).sum(), round(a.iloc[-1].sum(), 9)) == (3, 1.0)
     assert not a.equals(b)
+    c = closes(universe)
+    r = mc.momentum_weights(c, rng=np.random.default_rng(1), risers_only=True)
+    up = (c / c.shift(126) - 1) > 0
+    day1 = ~r.index.to_period("M").duplicated()
+    assert not ((r > 0) & ~up)[day1].any().any()   # only risers are ever picked
 
 
 def test_check_and_verdict_run():

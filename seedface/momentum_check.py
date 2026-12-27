@@ -86,10 +86,12 @@ PASS_MARK = """Pass mark, set before the first run (4 checks, all needed for a c
   D. still grows faster than SPY without its two best stocks on at least 3 of the 4 Dow lists"""
 
 
-def momentum_weights(closes: pd.DataFrame, lookback=126, top_n=3, absolute=True, day=0, rng=None) -> pd.DataFrame:
+def momentum_weights(closes: pd.DataFrame, lookback=126, top_n=3, absolute=True, day=0, rng=None,
+                     risers_only=False) -> pd.DataFrame:
     """The momentum_top3 rule, plus two things for checking it:
     day = decide on a later trading day of the month; rng = pick at random
-    instead of by return (the cash filter stays the same)."""
+    instead of by return (the cash filter stays the same), or with
+    risers_only pick at random among the tickers that are up."""
     mom = closes / closes.shift(lookback) - 1
     month = closes.index.to_period("M")
     nth = pd.Series(1, index=closes.index).groupby(month).cumsum().to_numpy() - 1
@@ -101,7 +103,7 @@ def momentum_weights(closes: pd.DataFrame, lookback=126, top_n=3, absolute=True,
     M = mom.to_numpy()
     for i in np.flatnonzero(decide):
         W[i] = 0.0
-        ok = np.flatnonzero(~np.isnan(M[i]))
+        ok = np.flatnonzero(M[i] > 0 if risers_only else ~np.isnan(M[i]))
         if len(ok):
             order = rng.permutation(ok) if rng is not None else ok[np.argsort(-M[i][ok], kind="stable")]
             top = order[:top_n]
@@ -150,8 +152,9 @@ def by_ticker(res, top_n=3) -> pd.Series:
 _G: dict = {}
 
 
-def _random_run(seed: int) -> float:
-    w = momentum_weights(_G["closes"], rng=np.random.default_rng(seed))
+def _random_run(job: tuple[int, bool]) -> float:
+    seed, risers_only = job
+    w = momentum_weights(_G["closes"], rng=np.random.default_rng(seed), risers_only=risers_only)
     res = run_backtest(_G["data"], BuyHold(), CAPITAL, Costs(0, 0, 0), start=_G["start"], weights=w)
     return growth(res.equity, CAPITAL)
 
@@ -207,14 +210,24 @@ def check(data: dict[str, pd.DataFrame], spy: pd.DataFrame, start: str, n_random
 
     # random pickers, both sides without costs so only the picking differs
     _G.update(data=data, closes=closes, start=start)
+    free = growth(go(data, Costs(0, 0, 0), strat=MomentumTop3()).equity, CAPITAL)
+    jobs = [(i, risers) for risers in (False, True) for i in range(n_random)]
     if workers > 1:
         with ProcessPoolExecutor(workers, mp_context=get_context("fork")) as pool:
-            rnd = list(pool.map(_random_run, range(n_random), chunksize=5))
+            got = list(pool.map(_random_run, jobs, chunksize=5))
     else:
-        rnd = [_random_run(s) for s in range(n_random)]
-    free = growth(go(data, Costs(0, 0, 0), strat=MomentumTop3()).equity, CAPITAL)
-    out["random"] = {"beaten": float(np.mean(np.array(rnd) < free)), "median": float(np.median(rnd)),
-                     "best_5pct": float(np.quantile(rnd, 0.95)), "momentum_no_costs": free}
+        got = [_random_run(j) for j in jobs]
+    # "random_risers" was added after the first run: plain random pickers sit
+    # in cash whenever they draw a falling stock, which made them easy to beat
+    for key, rnd in (("random", got[:n_random]), ("random_risers", got[n_random:])):
+        out[key] = {"beaten": float(np.mean(np.array(rnd) < free)), "median": float(np.median(rnd)),
+                    "best_5pct": float(np.quantile(rnd, 0.95)), "momentum_no_costs": free}
+
+    # one-day moves so large they could be a data fault (spin-offs, bad splits)
+    held = mom.weights.shift(1) > 0
+    moves = closes.pct_change(fill_method=None).loc[start:]
+    out["big_moves"] = [{"day": str(d.date()), "ticker": t, "move": float(x), "held": bool(held.loc[d, t])}
+                        for (d, t), x in moves.stack().items() if abs(x) > 0.2]
     return out
 
 
@@ -238,6 +251,11 @@ def show(name: str, o: dict, missing: str = "") -> str:
     L.append(f"  after one bankruptcy among its holdings: {p(o['cagr_after_one_wipeout'])} a year")
     r = o["random"]
     L.append(f"  random pickers (no costs): momentum {p(r['momentum_no_costs'])} beats {r['beaten'] * 100:.0f}% of them; middle one {p(r['median'])}, lucky 5% above {p(r['best_5pct'])}")
+    r = o["random_risers"]
+    L.append(f"  random pickers among risers only (fairer, added after the first run): beats {r['beaten'] * 100:.0f}% of them; middle one {p(r['median'])}, lucky 5% above {p(r['best_5pct'])}")
+    m = [x for x in o["big_moves"] if x["held"]]
+    L.append(f"  one-day moves over 20%: {len(o['big_moves'])}, of which {len(m)} while held: "
+             + ", ".join(f"{x['ticker']} {x['day']} {x['move'] * 100:+.0f}%" for x in m))
     st = o["starts"]
     L.append(f"  start years where it ends ahead of SPY: {sum(v['momentum'] > v['spy'] for v in st.values())} of {len(st)}, "
              f"ahead of the list: {sum(v['momentum'] > v['list'] for v in st.values())} of {len(st)}")
