@@ -110,6 +110,7 @@ def independent_voters(b: np.ndarray) -> float:
     """How many truly different voters the 127 amount to (1 = all copies of
     one rule, 127 = all unrelated), from how strongly their answers move together."""
     flat = b.reshape(len(b), -1)
+    flat = flat[~np.isnan(flat).all(axis=1)]   # leave out rules that never vote on this list
     flat = flat[:, ~np.isnan(flat).any(axis=0)].astype(float)
     flat = flat[flat.std(axis=1) > 0]
     c = np.corrcoef(flat)
@@ -277,11 +278,11 @@ def show(basket: str, out: dict) -> str:
     return "\n".join(lines)
 
 
-def load_basket(name: str) -> tuple[dict[str, pd.DataFrame], list[str]]:
+def load_basket(name: str, spy: pd.DataFrame) -> tuple[dict[str, pd.DataFrame], list[str]]:
     data, missing = {}, []
     for t in BASKETS[name]["tickers"]:
         try:
-            data[t] = load_prices(t, start=LOAD_FROM)
+            data[t] = spy if t == "SPY" else load_prices(t, start=LOAD_FROM)
         except Exception as e:  # a delisted or renamed ticker should not stop the test, but must be shown
             missing.append(f"{t} ({type(e).__name__}: {e})")
     return data, missing
@@ -300,7 +301,7 @@ def main(names: list[str], capital: float, commission: float, slippage_bps: floa
           f"Learning years {LEARN_FROM[:4]}-2004, unseen years from {UNSEEN_FROM}. Start ${capital:,.0f}.")
     print("'+int.' = yearly growth if idle cash had earned the T-bill rate. 'Inv.' = average share of the account in stocks.\n")
     for name in names:
-        data, missing = load_basket(name)
+        data, missing = load_basket(name, spy)
         if missing:
             print(f"{name}: no prices for {'; '.join(missing)}")
         print(f"{name}: first price " + ", ".join(f"{t} {df.index[0].date()}" for t, df in data.items()

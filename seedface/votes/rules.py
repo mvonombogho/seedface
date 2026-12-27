@@ -211,7 +211,9 @@ def stronger_half(n):
         if p.close.shape[1] >= 4:
             return _yes(ret.ge(ret.median(axis=1), axis=0), ret)
         mkt = _spread(p.market / p.market.shift(n) - 1, p.close)
-        return _yes(ret > mkt, ret, mkt).where((ret - mkt).abs() > 1e-12)
+        # Yahoo's adjusted prices wobble in the last digits between downloads,
+        # so "the same as SPY" needs a little room
+        return _yes(ret > mkt, ret, mkt).where((ret - mkt).abs() > 1e-5)
     return f
 
 

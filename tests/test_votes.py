@@ -55,6 +55,15 @@ def test_simple_rules_by_hand():
     assert fell[BY_LABEL["Momentum 5d"]] == 0
 
 
+def test_spy_does_not_compete_with_itself():
+    """Even when two downloads of SPY differ in the last digits."""
+    spy = make_prices(500)
+    noise = 1 + np.random.default_rng(1).normal(0, 1e-7, 500)
+    b = ballots(panel({"SPY": spy}, spy["Close"] * noise))
+    assert np.isnan(b[BY_LABEL["Stronger half 90d"]]).all()
+    assert 1 < study.independent_voters(b) < 127
+
+
 def test_weekday_rule_is_in_the_market_on_its_day():
     df = make_prices(60)
     b = ballots(panel({"X": df}))
