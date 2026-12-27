@@ -47,7 +47,7 @@ def test_json_output_for_web_app(universe, tmp_path, monkeypatch):
                      "--walkforward", "--train-years", "1", "--json", str(out)]) == 0
     data = json.loads(out.read_text())
     assert data["kind"] == "compare" and data["id"] == "abc123"
-    assert {e["name"] for e in data["entries"]} == {"buy_hold", "ma_cross", "rsi_bounce", "breakout", "momentum_top3"}
+    assert {e["name"] for e in data["entries"]} == {"buy_hold", "ma_cross", "rsi_bounce", "breakout", "momentum_top3", "tiny_votes"}
     e = data["entries"][0]
     assert e["equity"] and len(e["equity"]) <= 601 and e["yearly"] and e["worst_drop"]["depth"] <= 0
     assert any(x["walkforward"] for x in data["entries"])

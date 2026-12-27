@@ -129,3 +129,22 @@ The code is laid out so these slot in without rewriting the engine:
 - News sentiment
 - A log comparing live alerts with what the backtest expected
 - Intraday bars and TradingView alerts
+
+## 127 tiny traders that vote
+
+`seedface/votes/` holds 127 one-rule traders (momentum, breakouts, moving
+averages, RSI, MACD, volume and so on). Every day each says "own it" or not,
+and a stock is owned while more than half say own. The idea comes from an
+Instagram post by msbintel that showed part of its rule list; the exact
+definitions, 47 of the rules and SPY in place of Bitcoin are ours (see
+`seedface/votes/rules.py`).
+
+```bash
+python -m seedface.votes rules             # the 127 rules
+python -m seedface.votes today AAPL MSFT   # today's count (advice only)
+python -m seedface.votes study dow2005     # test it on unseen years against holding SPY
+```
+
+It is also a normal strategy: `seedface run tiny_votes SPY AAPL MSFT`. The
+study learns on 2000-2004, counts only 2005 onwards, and tests the plain vote
+and each improvement separately. "Actions > votes study" runs it on GitHub.
